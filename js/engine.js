@@ -34,7 +34,7 @@ export function readWeather({ max, min, rain }) {
   return { feels: day < 21 ? 'cool' : day > 29 ? 'hot' : 'pleasant', rainy: rain >= 50 };
 }
 
-function colourMatch(a, b) {
+export function colourMatch(a, b) {
   const A = colourOf(a.colour), B = colourOf(b.colour);
   if (!A || !B) return { score: 0 };
   if (A.id === B.id) {
@@ -116,7 +116,10 @@ function score(pieces, ask, taste) {
     add(hits * 1.6 - misses * 1.6, hits ? (ask.fit === 'fitted' ? 'keeps the fit close' : 'keeps the fit easy') : null);
   }
 
+  if (layer?.open) why.push({ n: 1.4, text: 'the shirt goes on open over the tee' });
+  const sleeve = main.sleeve;
   if (weather.feels === 'hot') {
+    if (['Half', 'Sleeveless'].includes(sleeve)) add(0.5);
     add(-2.2 * pieces.filter((p) => p.weight === 'warm').length - (layer && layer.weight !== 'light' ? 2.5 : 0));
     if (main.weight === 'light') add(0.6, 'light enough for the heat');
   } else if (weather.feels === 'cool') {
@@ -125,7 +128,8 @@ function score(pieces, ask, taste) {
     if (bottom?.type === 'shorts' || main.sleeve === 'Sleeveless') add(-1.5);
   } else {
     add(-0.9 * pieces.filter((p) => p.weight === 'warm').length);
-    if (layer && !['blazer', 'nehru', 'dupatta'].includes(layer.type)) add(-1.3);
+    if (layer?.open) add(-0.4);
+    else if (layer && !['blazer', 'nehru', 'dupatta'].includes(layer.type)) add(-1.3);
   }
   if (weather.rainy) {
     const low = bottom || main;
@@ -166,7 +170,7 @@ function score(pieces, ask, taste) {
 
 // ---- brand looks ----
 // A look lists what each piece should be. "have" = right type and colour, "close" = right type only.
-const OTHER_COLOURS = [['white', 'cream'], ['beige', 'cream'], ['black', 'grey'], ['navy', 'black'], ['navy', 'denim'], ['green', 'mint'], ['green', 'olive'], ['sky', 'blue'], ['navy', 'blue'], ['maroon', 'red'], ['brown', 'beige']];
+const OTHER_COLOURS = [['white', 'cream'], ['beige', 'cream'], ['black', 'grey'], ['navy', 'black'], ['navy', 'denim'], ['green', 'mint'], ['green', 'olive'], ['sky', 'blue'], ['navy', 'blue'], ['charcoal', 'grey'], ['charcoal', 'black'], ['rust', 'maroon'], ['rust', 'brown'], ['maroon', 'red'], ['brown', 'beige']];
 const nearColour = (a, list) => list.some((b) => OTHER_COLOURS.some((p) => p.includes(a) && p.includes(b) && a !== b));
 function fillPart(part, items, profile) {
   let best = null, bestN = -Infinity;
@@ -174,8 +178,8 @@ function fillPart(part, items, profile) {
     if (i.inWash || !part.types.includes(i.type)) continue;
     const colour = part.colours.includes(i.colour) ? 3 : nearColour(i.colour, part.colours) ? 1.5 : 0;
     const fit = !part.fits || part.fits.includes(i.fit) ? 1 : 0;
-    const n = colour + fit + (part.types[0] === i.type ? 0.5 : 0) + profileFit([i], profile).n * 0.5;
-    if (n > bestN) { bestN = n; best = { item: i, level: colour === 3 ? 'have' : colour ? 'close' : 'other' }; }
+    const n = colour + fit + (part.types[0] === i.type ? 0.5 : 0) + (part.pattern === (i.pattern || 'Plain') ? 0.6 : 0) + (part.sleeve && part.sleeve === i.sleeve ? 0.4 : 0) + profileFit([i], profile).n * 0.5;
+    if (n > bestN) { bestN = n; best = { item: i, level: colour === 3 && (!part.pattern || part.pattern === (i.pattern || 'Plain')) && (!part.sleeve || part.sleeve === i.sleeve) ? 'have' : colour ? 'close' : 'other' }; }
   }
   return best || { item: null, level: 'missing' };
 }
@@ -186,7 +190,7 @@ export function matchLook(look, items, profile) {
   return { look, parts, status, missing: parts.filter((p) => !p.part.optional && ['missing', 'other'].includes(p.level)).map((p) => p.part) };
 }
 function lookFor(pieces, looks) {
-  return looks.find((l) => l.pieces.filter((p) => !p.optional).every((part) => pieces.some((i) => part.types.includes(i.type) && part.colours.includes(i.colour) && (!part.fits || part.fits.includes(i.fit)))));
+  return looks.find((l) => l.pieces.filter((p) => !p.optional).every((part) => pieces.some((i) => i.slot === part.slot && part.types.includes(i.type) && part.colours.includes(i.colour) && (!part.pattern || part.pattern === i.pattern) && (!part.sleeve || part.sleeve === i.sleeve) && (!part.fits || part.fits.includes(i.fit)))));
 }
 
 const blockKey = (pieces) => {
@@ -195,7 +199,7 @@ const blockKey = (pieces) => {
   return key(pieces.find((p) => p.slot === 'top').id, pieces.find((p) => p.slot === 'bottom').id);
 };
 
-export function suggest(items, ask, taste = emptyTaste(), { count = 3, skip = [] } = {}) {
+export function suggest(items, ask, taste = emptyTaste(), { count = 4, skip = [] } = {}) {
   const ready = items.filter((i) => !i.inWash);
   const fits = ready.filter((i) => i.occasions.includes(ask.occasion));
   const of = (slot) => fits.filter((i) => i.slot === slot);
@@ -203,13 +207,16 @@ export function suggest(items, ask, taste = emptyTaste(), { count = 3, skip = []
   const bases = [...of('onepiece').map((o) => [o])];
   for (const a of of('top')) for (const b of of('bottom')) bases.push([a, b]);
 
+  // A shirt can also be worn open over a plain tee.
+  const open = ask.occasion === 'workout' ? [] : of('top').filter((i) => i.type === 'shirt').map((i) => ({ ...i, slot: 'layer', open: true }));
   const all = [];
   for (const base of bases) {
     const main = base[0];
     const noLayer = ['suit', 'sherwani', 'saree', 'lehenga'].includes(main.type) || ask.occasion === 'workout';
-    for (const l of [null, ...(noLayer ? [] : layers)]) {
+    for (const l of [null, ...(noLayer ? [] : layers), ...(['tshirt', 'tank'].includes(main.type) && (main.pattern || 'Plain') === 'Plain' ? open : [])]) {
       if (l?.type === 'overshirt' && main.type === 'shirt') continue;
       if (l?.type === 'dupatta' && main.style !== 'indian') continue;
+      if (l && ['kurta', 'shortkurta'].includes(main.type) && !['nehru', 'dupatta'].includes(l.type)) continue;
       for (const f of shoes.length ? shoes : [null]) {
         const pieces = [...base, l, f].filter(Boolean);
         if (!styleAllowed(pieces, ask.style) || taste.blocked.includes(blockKey(pieces))) continue;
@@ -224,9 +231,13 @@ export function suggest(items, ask, taste = emptyTaste(), { count = 3, skip = []
   const pool = all.filter((o) => !skip.includes(o.id));
   while (picks.length < count && pool.length) {
     let best = null, bestScore = -Infinity;
+    // By the third option, offer a layered version if nobody has yet and one is good enough.
+    const layered = (o) => o.pieces.some((x) => x.slot === 'layer');
+    const wantLayer = picks.length === 2 && ask.weather.feels !== 'hot' && !picks.some(layered);
     for (const o of pool) {
-      let v = o.score;
-      for (const p of picks) for (const x of o.pieces) if (p.pieces.includes(x)) v -= { top: 4, onepiece: 4, bottom: 1.8, layer: 1, footwear: 0.4 }[x.slot];
+      let v = o.score + (wantLayer && layered(o) ? 2.5 : 0);
+      if (picks.length && picks.every((p) => p.pieces[0].sleeve === o.pieces[0].sleeve)) v -= 0.4;
+      for (const p of picks) for (const x of o.pieces) if (p.pieces.some((y) => y.id === x.id)) v -= { top: 4, onepiece: 4, bottom: 1.8, layer: 1, footwear: 0.4 }[x.slot];
       if (v > bestScore) { best = o; bestScore = v; }
     }
     const base = (o) => o.pieces.filter((x) => ['top', 'bottom', 'onepiece'].includes(x.slot)).map((x) => x.id).join('+');
