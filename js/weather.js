@@ -1,4 +1,4 @@
-import { readWeather } from './engine.js';
+import { feelsLike } from './core.js';
 // Asks for the forecast for central Bengaluru, never for the phone's location.
 const URL_ = 'https://api.open-meteo.com/v1/forecast?latitude=12.97&longitude=77.59&daily=apparent_temperature_max,apparent_temperature_min,precipitation_probability_max&timezone=Asia%2FKolkata&forecast_days=3';
 export async function forecast(date) {
@@ -16,5 +16,5 @@ export async function forecast(date) {
   const i = saved ? saved.time.indexOf(date) : -1;
   if (i < 0 || saved.max[i] == null) return null;
   const d = { max: saved.max[i], min: saved.min[i], rain: saved.rain[i] ?? 0 };
-  return { ...d, ...readWeather(d) };
+  return { ...d, feels: feelsLike(d), rainy: d.rain >= 50 };
 }

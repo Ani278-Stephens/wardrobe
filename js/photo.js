@@ -1,5 +1,5 @@
 // Shrinks a photo (which also drops its location data) and guesses the main colour.
-import { COLOURS } from './catalog.js';
+import { COLOURS } from './core.js';
 
 async function load(file) {
   try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* older Safari */ }
