@@ -34,7 +34,7 @@ export const partOf = (type) => PARTS.find((p) => PART[p].includes(type)) || 'Ot
 
 // A catalogue row is [type, colour, name, link, photo]; the brand entry holds the shared start and end of links.
 export function product(brand, row) {
-  return { id: `${brand.slug}:${row[3]}`, brand: brand.name, type: row[0], colour: row[1] || null, name: row[2], url: brand.url[0] + row[3] + brand.url[1], img: brand.img[0] + row[4], grow: brand.img[1], more: (row[5] || []).map((x) => brand.img[0] + x), pair: row[6] || null };
+  return { id: `${brand.slug}:${row[3]}`, brand: brand.name, type: row[0], colour: row[1] || null, name: row[2], url: brand.url[0] + row[3] + brand.url[1], img: brand.img[0] + row[4], grow: brand.img[1], more: (row[5] || []).map((x) => brand.img[0] + x), pair: row[6] || null, loose: !row[3] };
 }
 // Photos come straight from the shop's servers, at a size that suits the screen.
 export function photo(p, width, img = p.img) {
@@ -52,7 +52,8 @@ export function matchLook(look, items) {
   const used = new Set();
   const pieces = look.pieces.map((piece) => {
     let item = items.find((i) => i.id === piece.id), level = 'same';
-    if (!item) { item = items.find((i) => !used.has(i.id) && i.type === piece.type && i.colour && i.colour === piece.colour); level = 'close'; }
+    // a loose piece is only a colour read from the photo ("white trousers or jeans"): anything on that half of the body in that colour fits
+    if (!item) { item = items.find((i) => !used.has(i.id) && i.colour && (piece.loose ? partOf(i.type) === partOf(piece.type) && shade(i.colour, piece.colour) : i.type === piece.type && i.colour === piece.colour)); level = 'close'; }
     if (item) used.add(item.id);
     return { piece, item: item || null, level: item ? level : 'none' };
   });

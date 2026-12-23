@@ -102,3 +102,4 @@ dialog h3 { font-size: 15px; font-weight: 650; margin: 20px 0 10px; }
 @media (prefers-reduced-motion: no-preference) { .pic img { transition: opacity .2s; } }
 
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 6px; } .duo .pic { margin: 0; border-radius: 0; } .duo .pic:first-child { border-radius: 6px 0 0 6px; } .duo .pic:last-child { border-radius: 0 6px 6px 0; }
+.swatch { display: block; aspect-ratio: 3 / 4; border: 1px solid var(--line, #ddd); border-radius: 6px; }

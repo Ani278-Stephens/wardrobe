@@ -51,6 +51,7 @@ function owns(look, m) {
   if (!close) return `You own ${m.same} of ${m.total} pieces`;
   return m.same ? `You own ${m.same} of ${m.total}, and ${close} close` : `Close match for ${close} of ${m.total} pieces`;
 }
+function swatch(id) { const e = h('span', { class: 'thumb swatch' }); e.style.background = colourOf(id)?.hex || '#ccc'; return e; }
 const pairWords = (i) => { const c = colourOf(i.pair)?.name.toLowerCase() || i.pair; return otherHalf(i.type) === 'Bottoms' ? `${c} trousers or jeans` : `a ${c} top`; };
 function pairCard({ a, b }) {
   return h('button', { class: 'card', type: 'button', onclick: () => openItem(a) }, h('span', { class: 'duo' }, frame(a, 360), frame(b, 360)), h('small', {}, a.brand), h('span', {}, `${a.brand} wears this ${KINDS[a.type].toLowerCase()} with ${pairWords(a)}`));
@@ -119,7 +120,7 @@ function viewShop() {
   const tones = ready ? COLOURS.filter((c) => rows.some((r) => r[1] === c.id)) : [];
   const set = (o) => { S.shop = { ...C, shown: 60, ...o }; render(); };
   return h('div', {}, head('Add clothes', 'Find what you own and tap it. It goes into your wardrobe with the brand’s photo.'),
-    chips('Brand', S.brands.map((b) => [b.slug, b.name]), brand.slug, (b) => set({ brand: b, group: null, q: '', colour: '' })),
+    chips('Brand', S.brands.filter((b) => b.groups.length).map((b) => [b.slug, b.name]), brand.slug, (b) => set({ brand: b, group: null, q: '', colour: '' })),
     chips('Kind', brand.groups.map((g) => [g.name, g.name, g.count]), group.name, (g) => set({ group: g, colour: '' })),
     h('div', { class: 'find' },
       h('input', { type: 'search', id: 'q', placeholder: `Search ${brand.name} ${group.name.toLowerCase()}`, 'aria-label': 'Search by name', value: C.q, oninput: (e) => { clearTimeout(viewShop.t); const v = e.target.value; viewShop.t = setTimeout(() => { S.shop = { ...S.shop, q: v, shown: 60 }; render(); const q = $('q'); q.focus(); q.setSelectionRange(v.length, v.length); }, 250); } }),
@@ -151,7 +152,7 @@ function viewYou() {
 function sheet(label, ...kids) { const d = $('sheet'); d.setAttribute('aria-label', label); d.replaceChildren(h('button', { class: 'close', type: 'button', 'aria-label': 'Close', onclick: () => d.close() }, 'Close'), ...kids.flat()); if (!d.open) d.showModal(); d.scrollTop = 0; }
 function openLook(look) {
   const m = matchLook(look, S.items);
-  const row = ({ piece, item, level }) => h('div', { class: 'row' }, h('a', { class: 'thumb', href: piece.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${piece.name} at ${piece.brand}` }, frame(piece, 160)),
+  const row = ({ piece, item, level }) => piece.loose ? h('div', { class: 'row' }, swatch(piece.colour), h('div', {}, h('strong', {}, piece.name), h('small', {}, 'Colour read from the photo'), level === 'close' && h('small', {}, `You have: ${item.name}`))) : h('div', { class: 'row' }, h('a', { class: 'thumb', href: piece.url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${piece.name} at ${piece.brand}` }, frame(piece, 160)),
     h('div', {}, h('strong', {}, piece.name), level === 'close' && h('small', {}, `You have something close: ${item.name}`),
       h('div', { class: 'actions' }, h('button', { class: owned(piece.id) ? 'on' : '', type: 'button', onclick: async () => { await toggle(piece); openLook(look); render(); } }, owned(piece.id) ? 'In wardrobe' : 'I have this'), h('a', { href: piece.url, target: '_blank', rel: 'noopener noreferrer' }, `View at ${piece.brand}`))));
   const mine = m.pieces.filter((p) => p.item).map((p) => p.item.id);
