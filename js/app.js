@@ -1,5 +1,5 @@
 // Screens. Clothes are picked from the brands' own catalogues and shown with the brands' own photos.
-import { COLOURS, colourOf, KINDS, PARTS, partOf, product, photo, search, matchLook, forToday, readLooks } from './core.js';
+import { COLOURS, colourOf, KINDS, PARTS, partOf, product, photo, search, matchLook, forToday, readLooks, otherHalf, wornWith, photoPairs } from './core.js';
 import * as store from './store.js';
 import { forecast } from './weather.js';
 import { preparePhoto } from './photo.js';
@@ -28,7 +28,7 @@ const chips = (label, options, current, pick) => h('div', { class: 'chips', role
 async function save(item) { await store.putItems([item]); const i = S.items.findIndex((x) => x.id === item.id); if (i < 0) S.items.unshift(item); else S.items[i] = item; }
 async function toggle(p) {
   if (owned(p.id)) { await store.removeItems([p.id]); S.items = S.items.filter((i) => i.id !== p.id); toast('Removed from your wardrobe.'); return false; }
-  await save({ id: p.id, brand: p.brand, type: p.type, colour: p.colour, name: p.name, url: p.url, img: p.img, grow: p.grow, more: p.more || [], added: Date.now(), wornOn: [] });
+  await save({ id: p.id, brand: p.brand, type: p.type, colour: p.colour, name: p.name, url: p.url, img: p.img, grow: p.grow, more: p.more || [], pair: p.pair || null, added: Date.now(), wornOn: [] });
   toast('Added to your wardrobe.'); return true;
 }
 async function wore(ids) {
@@ -45,10 +45,15 @@ const goShop = () => h('button', { class: 'main', type: 'button', onclick: () =>
 
 // Says plainly whether a piece is the very one in the look, or only one of the same kind and colour.
 function owns(look, m) {
+  if (!look.pieces.length) return 'Styled photo';
   if (!m || !m.have) return `${look.pieces.length} pieces`;
   const close = m.have - m.same;
   if (!close) return `You own ${m.same} of ${m.total} pieces`;
   return m.same ? `You own ${m.same} of ${m.total}, and ${close} close` : `Close match for ${close} of ${m.total} pieces`;
+}
+const pairWords = (i) => { const c = colourOf(i.pair)?.name.toLowerCase() || i.pair; return otherHalf(i.type) === 'Bottoms' ? `${c} trousers or jeans` : `a ${c} top`; };
+function pairCard({ a, b }) {
+  return h('button', { class: 'card', type: 'button', onclick: () => openItem(a) }, h('span', { class: 'duo' }, frame(a, 360), frame(b, 360)), h('small', {}, a.brand), h('span', {}, `${a.brand} wears this ${KINDS[a.type].toLowerCase()} with ${pairWords(a)}`));
 }
 function lookCard(look, m) {
   return h('button', { class: 'card', type: 'button', onclick: () => openLook(look) }, frame(look, 480, m && m.total > 0 && m.same === m.total && h('span', { class: 'tag' }, 'You own it all')),
@@ -58,11 +63,13 @@ function viewToday() {
   const w = S.weather, line = w ? `Bengaluru ${Math.round(w.min)}–${Math.round(w.max)}°${w.rainy ? ', rain likely' : ''}` : null;
   if (!S.items.length) return h('div', {}, head('Today', line), empty('Start with your wardrobe', 'Pick the clothes you own from Snitch, Louis Philippe, Rare Rabbit, Westside and Uniqlo. Then this page shows how those brands style them.', goShop()));
   const looks = forToday(S.looks, S.items, w?.feels, wornLately()).slice(0, 12);
+  const pairs = photoPairs(S.items).slice(0, 12);
   const lately = wornLately(), mine = S.items.filter((i) => i.img && partOf(i.type) !== 'Shoes and belts').sort((a, b) => lately.has(a.id) - lately.has(b.id)).slice(0, 12);
   return h('div', {}, head('Today', line),
     looks.length > 0 && h('section', {}, h('h2', {}, 'Looks with your clothes'), h('p', { class: 'note' }, 'Outfits put together by the brands, using pieces you own.'), grid(looks.map((x) => lookCard(x.look, x.m)))),
+    pairs.length > 0 && h('section', {}, h('h2', {}, 'Pairs from the brand photos'), h('p', { class: 'note' }, 'Two pieces you own, in the colours the brand put together in its own photo.'), grid(pairs.map(pairCard))),
     mine.length > 0 && h('section', {}, h('h2', {}, 'How the brand wears it'), h('p', { class: 'note' }, 'Each photo is the brand’s own styling of a piece you own.'), grid(mine.map((i) => itemCard(i)))),
-    !looks.length && !mine.length && empty('Nothing to show yet', 'Add a few more clothes from the catalogue.', goShop()));
+    !looks.length && !mine.length && !pairs.length && empty('Nothing to show yet', 'Add a few more clothes from the catalogue.', goShop()));
 }
 const KINDS_SHOWN = ['Shirts', 'T-shirts', 'Polos', 'Knits and sweatshirts', 'Jeans', 'Trousers', 'Jackets', 'Blazers and suits', 'Shorts', 'Kurtas'];
 // Every product photo is the brand's own styling of that piece, so each one is an outfit idea too.
@@ -149,16 +156,19 @@ function openLook(look) {
       h('div', { class: 'actions' }, h('button', { class: owned(piece.id) ? 'on' : '', type: 'button', onclick: async () => { await toggle(piece); openLook(look); render(); } }, owned(piece.id) ? 'In wardrobe' : 'I have this'), h('a', { href: piece.url, target: '_blank', rel: 'noopener noreferrer' }, `View at ${piece.brand}`))));
   const mine = m.pieces.filter((p) => p.item).map((p) => p.item.id);
   sheet(`${look.brand} look`, h('div', { class: 'two' }, h('a', { class: 'big', href: look.url, target: '_blank', rel: 'noopener noreferrer' }, frame(look, 900)),
-    h('div', {}, h('small', { class: 'brand' }, look.brand), h('h2', {}, m.have ? owns(look, m) : 'The pieces in this look'), m.pieces.map(row),
+    h('div', {}, h('small', { class: 'brand' }, look.brand), h('h2', {}, !look.pieces.length ? `Styled by ${look.brand}` : m.have ? owns(look, m) : 'The pieces in this look'), !look.pieces.length && h('p', { class: 'note' }, `${look.brand} lists the pieces on its own page, which this site couldn’t read. Open it there to see them.`), m.pieces.map(row),
       h('div', { class: 'actions foot' }, mine.length > 0 && h('button', { class: 'main', type: 'button', onclick: async () => { await wore(mine); $('sheet').close(); render(); } }, 'I wore this today'), h('a', { href: look.url, target: '_blank', rel: 'noopener noreferrer' }, `See it at ${look.brand}`)))));
 }
 function openItem(p) {
   const i = S.items.find((x) => x.id === p.id) || p, mine = owned(i.id);
   const looks = S.looks.filter((l) => l.pieces.some((p) => p.id === i.id)).slice(0, 6), last = (i.wornOn || []).at(-1);
   const shots = i.img ? [i.img, ...(i.more || [])] : [];
+  const mates = wornWith(i, S.items.filter((x) => x.id !== i.id)).slice(0, 8);
   sheet(i.name || 'Piece', h('div', { class: 'two' }, h('span', { class: 'big' }, frame(i, 900)),
     h('div', {}, h('small', { class: 'brand' }, i.brand || 'Your photo'), h('h2', {}, i.name || KINDS[i.type]), h('p', { class: 'note' }, [KINDS[i.type], colourOf(i.colour)?.name, last && `last worn ${daysAgo(last) === 0 ? 'today' : `${daysAgo(last)} days ago`}`].filter(Boolean).join(' · ')),
       shots.length > 1 && [h('h3', {}, `How ${i.brand} styles it`), h('div', { class: 'strip' }, shots.map((u, n) => h('button', { type: 'button', 'aria-label': `Photo ${n + 1}`, 'aria-pressed': String(n === 0), onclick: (e) => { const big = $('sheet').querySelector('.big img'); if (big) big.src = photo(i, 900, u); $('sheet').querySelector('.big .pic').classList.remove('gone'); for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } }, h('span', { class: 'pic' }, h('img', { src: photo(i, 240, u), alt: '', loading: 'lazy', referrerPolicy: 'no-referrer', onerror: (e) => e.target.closest('button').remove() })))))],
+      i.pair && [h('h3', {}, 'In the photo'), h('p', { class: 'note' }, `${i.brand} wears it with ${pairWords(i)}. Read from the photo, so the shade can be slightly off.`),
+        mates.length > 0 && [h('p', { class: 'note' }, 'From your wardrobe:'), h('div', { class: 'strip' }, mates.map((x) => h('button', { type: 'button', 'aria-label': x.name, onclick: () => openItem(x) }, frame(x, 240))))]],
       looks.length > 0 && [h('h3', {}, `${i.brand} looks with this piece`), h('div', { class: 'strip' }, looks.map((l) => h('button', { type: 'button', onclick: () => openLook(l) }, frame(l, 240))))],
       h('div', { class: 'actions foot' }, mine ? h('button', { class: 'main', type: 'button', onclick: async () => { await wore([i.id]); $('sheet').close(); render(); } }, 'I wore this today') : h('button', { class: 'main', type: 'button', onclick: async () => { await toggle(i); openItem(i); render(); } }, 'I have this'), i.url && h('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, `View at ${i.brand}`),
         mine && h('button', { type: 'button', onclick: async () => { await store.removeItems([i.id]); S.items = S.items.filter((x) => x.id !== i.id); $('sheet').close(); render(); toast('Removed from your wardrobe.'); } }, 'Remove')))));

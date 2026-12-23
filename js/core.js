@@ -34,7 +34,7 @@ export const partOf = (type) => PARTS.find((p) => PART[p].includes(type)) || 'Ot
 
 // A catalogue row is [type, colour, name, link, photo]; the brand entry holds the shared start and end of links.
 export function product(brand, row) {
-  return { id: `${brand.slug}:${row[3]}`, brand: brand.name, type: row[0], colour: row[1] || null, name: row[2], url: brand.url[0] + row[3] + brand.url[1], img: brand.img[0] + row[4], grow: brand.img[1], more: (row[5] || []).map((x) => brand.img[0] + x) };
+  return { id: `${brand.slug}:${row[3]}`, brand: brand.name, type: row[0], colour: row[1] || null, name: row[2], url: brand.url[0] + row[3] + brand.url[1], img: brand.img[0] + row[4], grow: brand.img[1], more: (row[5] || []).map((x) => brand.img[0] + x), pair: row[6] || null };
 }
 // Photos come straight from the shop's servers, at a size that suits the screen.
 export function photo(p, width, img = p.img) {
@@ -74,3 +74,22 @@ export function readLooks(raw, brands) {
   return raw.map(([slug, img, url, rows], n) => { const brand = brands.find((b) => b.slug === slug); return { id: `look${n}`, brand: brand.name, img, url, pieces: rows.map((r) => product(brand, r)) }; });
 }
 export const feelsLike = ({ max, min }) => { const day = max * 0.7 + min * 0.3; return day < 21 ? 'cool' : day > 29 ? 'hot' : 'pleasant'; };
+
+// A photo pairing is the colour the brand's model wears on the other half of the body, read from the product photo.
+const BLUES = ['denim', 'blue', 'navy'];
+export const shade = (a, b) => a === b || (BLUES.includes(a) && BLUES.includes(b) && (a === 'denim' || b === 'denim'));
+export const otherHalf = (type) => (partOf(type) === 'Bottoms' ? 'Tops' : partOf(type) === 'Tops' || partOf(type) === 'Layers' ? 'Bottoms' : null);
+// Pieces in the wardrobe that match what the brand's photo shows with this piece.
+export function wornWith(piece, items) {
+  const half = piece.pair && otherHalf(piece.type);
+  return half ? items.filter((i) => i.id !== piece.id && partOf(i.type) === half && i.colour && shade(i.colour, piece.pair)) : [];
+}
+// Every pair in the wardrobe that some brand photo backs up, each pair once.
+export function photoPairs(items) {
+  const seen = new Set(), out = [];
+  for (const a of items) for (const b of wornWith(a, items)) {
+    const key = [a.id, b.id].sort().join('|');
+    if (!seen.has(key)) { seen.add(key); out.push({ a, b }); }
+  }
+  return out;
+}
