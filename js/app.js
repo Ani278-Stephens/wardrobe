@@ -119,7 +119,7 @@ function viewShop() {
   const ready = Array.isArray(rows), found = ready ? search(rows, C.q, C.colour) : [];
   const tones = ready ? COLOURS.filter((c) => rows.some((r) => r[1] === c.id)) : [];
   const set = (o) => { S.shop = { ...C, shown: 60, ...o }; render(); };
-  return h('div', {}, head('Add clothes', 'Find what you own and tap it. It goes into your wardrobe with the brand’s photo.'),
+  return h('div', {}, head('Add clothes', 'Find what you own and tap it. It goes into your wardrobe with the brand’s photo. Not from these brands? Use your own photo.', h('button', { class: 'main small', type: 'button', onclick: () => $('files').click() }, 'Add your own photo')),
     chips('Brand', S.brands.filter((b) => b.groups.length).map((b) => [b.slug, b.name]), brand.slug, (b) => set({ brand: b, group: null, q: '', colour: '' })),
     chips('Kind', brand.groups.map((g) => [g.name, g.name, g.count]), group.name, (g) => set({ group: g, colour: '' })),
     h('div', { class: 'find' },
@@ -128,8 +128,7 @@ function viewShop() {
     !ready ? h('p', { class: 'note' }, rows === null ? 'Could not load this list.' : 'Loading…')
       : found.length ? [h('p', { class: 'note' }, `${found.length.toLocaleString('en-IN')} ${found.length === 1 ? 'piece' : 'pieces'}, newest first`), grid(found.slice(0, C.shown).map((r) => productCard(product(brand, r)))),
         found.length > C.shown && h('button', { class: 'more', type: 'button', onclick: () => { C.shown += 60; render(); } }, 'Show more')]
-        : empty('Nothing matches', 'Try fewer words or another colour.'),
-    h('p', { class: 'note end' }, 'Not from these brands? ', h('button', { class: 'link', type: 'button', onclick: () => $('files').click() }, 'Add your own photo')));
+        : empty('Nothing matches', 'Try fewer words or another colour.'));
 }
 function itemCard(i) { return h('button', { class: 'card', type: 'button', onclick: () => openItem(i) }, frame(i, 360), h('small', {}, i.brand || 'Yours'), h('span', {}, i.name || KINDS[i.type] || 'Piece')); }
 function viewWardrobe() {
