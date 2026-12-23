@@ -89,7 +89,8 @@ dialog h3 { font-size: 15px; font-weight: 650; margin: 20px 0 10px; }
 .row .pic { margin: 0; } .row strong { font-weight: 500; font-size: 15px; line-height: 1.35; display: block; } .row small { display: block; color: var(--soft); font-size: 13px; margin-top: 2px; }
 .row .actions { margin-top: 2px; gap: 0 18px; } .row .actions button, .row .actions a { font-size: 14px; }
 .foot { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 8px; }
-.strip { display: flex; gap: 10px; overflow-x: auto; } .strip button { flex: none; width: 108px; } .strip .pic { margin: 0; }
+.strip { display: flex; gap: 10px; overflow-x: auto; padding: 2px; } .strip button { flex: none; width: 96px; } .strip .pic { margin: 0; }
+.strip [aria-pressed=true] .pic { outline: 2px solid var(--ink); outline-offset: -2px; }
 .form label { display: block; margin-top: 14px; } .form label span { display: block; font-size: 13px; color: var(--soft); margin-bottom: 4px; }
 @media (min-width: 760px) {
   dialog { margin: auto; max-width: 880px; border-radius: 14px; max-height: 88dvh; }

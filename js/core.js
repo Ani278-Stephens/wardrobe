@@ -34,14 +34,14 @@ export const partOf = (type) => PARTS.find((p) => PART[p].includes(type)) || 'Ot
 
 // A catalogue row is [type, colour, name, link, photo]; the brand entry holds the shared start and end of links.
 export function product(brand, row) {
-  return { id: `${brand.slug}:${row[3]}`, brand: brand.name, type: row[0], colour: row[1] || null, name: row[2], url: brand.url[0] + row[3] + brand.url[1], img: brand.img[0] + row[4], grow: brand.img[1] };
+  return { id: `${brand.slug}:${row[3]}`, brand: brand.name, type: row[0], colour: row[1] || null, name: row[2], url: brand.url[0] + row[3] + brand.url[1], img: brand.img[0] + row[4], grow: brand.img[1], more: (row[5] || []).map((x) => brand.img[0] + x) };
 }
 // Photos come straight from the shop's servers, at a size that suits the screen.
-export function photo(p, width) {
-  if (!p.img) return null;
-  if (p.img.includes('OFFICIAL_IMAGES')) return `${p.img}${width > 500 ? '' : '_r-480-640'}`;
+export function photo(p, width, img = p.img) {
+  if (!img) return null;
+  if (img.includes('OFFICIAL_IMAGES')) return `${img}${width > 500 ? '' : '_r-480-640'}`;
   const grow = p.grow || '&width=';
-  return `${p.img}${grow[0] === '&' && !p.img.includes('?') ? `?${grow.slice(1)}` : grow}${width}`;
+  return `${img}${grow[0] === '&' && !img.includes('?') ? `?${grow.slice(1)}` : grow}${width}`;
 }
 export function search(rows, q, colour) {
   const words = (q || '').toLowerCase().split(/\s+/).filter(Boolean);
