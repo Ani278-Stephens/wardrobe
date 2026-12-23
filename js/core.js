@@ -94,3 +94,24 @@ export function photoPairs(items) {
   }
   return out;
 }
+
+// Outfits made only of the owner's clothes. Each one is backed by a brand: a published look whose top and bottom
+// are both matched in the wardrobe, or a product photo in which the brand's model wears those two colours together.
+export function outfits(looks, items) {
+  const found = new Map();
+  const add = (set, look) => {
+    const key = set.map((i) => i.id).sort().join('|');
+    const o = found.get(key) || { key, items: set, looks: [], photo: false };
+    if (look) { if (o.looks.length < 6) o.looks.push(look); } else o.photo = true;
+    found.set(key, o);
+  };
+  for (const look of looks) {
+    if (look.pieces.length < 2) continue;
+    const got = matchLook(look, items).pieces.filter((p) => p.item).map((p) => p.item);
+    const pick = (part) => got.find((i) => partOf(i.type) === part);
+    const top = pick('Tops'), bottom = pick('Bottoms'), layer = pick('Layers'), shoes = got.find((i) => i.type === 'shoes');
+    if (bottom && (top || layer)) add([layer, top, bottom, shoes].filter(Boolean), look);
+  }
+  for (const { a, b } of photoPairs(items)) add(partOf(a.type) === 'Bottoms' ? [b, a] : [a, b], null);
+  return [...found.values()].sort((x, y) => y.items.length - x.items.length || y.looks.length - x.looks.length);
+}
